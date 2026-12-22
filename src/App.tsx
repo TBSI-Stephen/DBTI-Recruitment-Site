@@ -1,4 +1,50 @@
-import { useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
+
+const API_BASE_URL = "https://precision-barge-awoke.ngrok-free.dev/api";
+
+type Job = {
+  job_id: number;
+  manpower_request_id: number | null;
+  name: string;
+  description?: string | null;
+};
+
+function isJobListResponse(value: unknown): value is { items: Job[]; count: number } {
+  if (typeof value !== "object" || value === null) return false;
+  const response = value as { items?: unknown; count?: unknown };
+  return (
+    Array.isArray(response.items) &&
+    typeof response.count === "number" &&
+    response.items.every(
+      (item: unknown) =>
+        typeof item === "object" &&
+        item !== null &&
+        typeof (item as Job).job_id === "number" &&
+        (typeof (item as Job).manpower_request_id === "number" ||
+          (item as Job).manpower_request_id === null) &&
+        typeof (item as Job).name === "string" &&
+        ((item as Job).description === undefined ||
+          (item as Job).description === null ||
+          typeof (item as Job).description === "string"),
+    )
+  );
+}
+
+function getApiError(payload: unknown, fallback: string) {
+  if (typeof payload !== "object" || payload === null || !("detail" in payload)) return fallback;
+  const detail = payload.detail;
+  return typeof detail === "string" ? detail : fallback;
+}
+
+function getDescriptionText(description: string | null) {
+  if (!description) return "";
+  return (
+    new DOMParser()
+      .parseFromString(description, "text/html")
+      .body.textContent?.replace(/\s+/g, " ")
+      .trim() ?? ""
+  );
+}
 
 type IconName =
   | "home"
@@ -154,61 +200,6 @@ const applications = [
   },
 ];
 
-const jobs = [
-  {
-    id: 1,
-    role: "Senior Product Designer",
-    company: "Nimble Studio",
-    location: "New York, NY",
-    mode: "Hybrid",
-    type: "Full-time",
-    salary: "$128k – $156k",
-    age: "2h ago",
-    initials: "NS",
-    color: "#002d74",
-    description: "Shape end-to-end product experiences for a fast-growing collaboration platform.",
-  },
-  {
-    id: 2,
-    role: "UX Researcher",
-    company: "Arcwell Health",
-    location: "Remote, US",
-    mode: "Remote",
-    type: "Full-time",
-    salary: "$105k – $132k",
-    age: "5h ago",
-    initials: "AH",
-    color: "#00a6ce",
-    description: "Lead generative and evaluative research across our digital health products.",
-  },
-  {
-    id: 3,
-    role: "Product Designer II",
-    company: "Beacon Financial",
-    location: "Chicago, IL",
-    mode: "Hybrid",
-    type: "Full-time",
-    salary: "$112k – $140k",
-    age: "1d ago",
-    initials: "BF",
-    color: "#2d6a9f",
-    description: "Create trusted, accessible tools that make everyday finances feel simpler.",
-  },
-  {
-    id: 4,
-    role: "UX/UI Designer",
-    company: "Common Thread",
-    location: "Austin, TX",
-    mode: "On-site",
-    type: "Contract",
-    salary: "$72 – $88/hr",
-    age: "2d ago",
-    initials: "CT",
-    color: "#536fa4",
-    description: "Join a focused design team building a new marketplace from the ground up.",
-  },
-];
-
 const documents = [
   { name: "Jordan_Lee_Resume.pdf", type: "Resume", date: "May 20, 2025", status: "Verified" },
   { name: "Design_Portfolio.pdf", type: "Portfolio", date: "May 20, 2025", status: "Verified" },
@@ -232,10 +223,7 @@ const navItems: { id: string; label: string; icon: IconName }[] = [
 function Logo({ light = false }: { light?: boolean }) {
   return (
     <div className={`logo ${light ? "logo-light" : ""}`}>
-      <img
-        src={`${import.meta.env.BASE_URL}techignite-logo.png`}
-        alt="TechIgnite"
-      />
+      <img src={`${import.meta.env.BASE_URL}techignite-logo.png`} alt="TechIgnite" />
     </div>
   );
 }
@@ -250,20 +238,25 @@ function Pill({
   return <span className={`pill pill-${tone}`}>{children}</span>;
 }
 
-function EmptyApiNote() {
-  return (
-    <span className="api-note">
-      <span className="api-dot" /> Placeholder API data
-    </span>
-  );
-}
-
 function Dashboard({ navigate }: { navigate: (page: string) => void }) {
+  const [today, setToday] = useState(() => new Date());
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setToday(new Date()), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
   return (
     <>
       <section className="welcome">
         <div>
-          <p className="eyebrow">Tuesday, May 27</p>
+          <p className="eyebrow">
+            {today.toLocaleDateString(undefined, {
+              weekday: "long",
+              month: "long",
+              day: "numeric",
+            })}
+          </p>
           <h1>Good morning, Jordan.</h1>
           <p>Here’s what’s happening with your job search.</p>
         </div>
@@ -422,19 +415,6 @@ function Dashboard({ navigate }: { navigate: (page: string) => void }) {
               <p>Help us personalize your recommendations</p>
             </div>
             <button onClick={() => navigate("profile")}>Add now</button>
-          </div>
-        </section>
-        <section className="card resource-mini">
-          <span className="resource-symbol">
-            <Icon name="book" size={27} />
-          </span>
-          <div>
-            <p className="eyebrow">Featured guide</p>
-            <h2>Prepare for your next interview</h2>
-            <p>Practical prompts and a 15-minute prep checklist.</p>
-            <button className="text-btn" onClick={() => navigate("resources")}>
-              Read the guide <Icon name="arrow" size={16} />
-            </button>
           </div>
         </section>
       </div>
@@ -713,71 +693,35 @@ function ProfilePage() {
 }
 
 function ResourcesPage() {
-  const resources = [
-    [
-      "Interview toolkit",
-      "Prepare stories, questions, and a confident introduction.",
-      "8 min read",
-      "book",
-    ],
-    [
-      "Resume checklist",
-      "A practical guide to making every line work harder.",
-      "5 min read",
-      "file",
-    ],
-    [
-      "Understanding assessments",
-      "What to expect from common pre-employment exams.",
-      "6 min read",
-      "calendar",
-    ],
-    [
-      "Salary conversations",
-      "Research, frame, and negotiate your next offer.",
-      "10 min read",
-      "briefcase",
-    ],
+  const roadmap = [
+    { title: "Interview preparation", status: "Upcoming", tone: "cyan" },
+    { title: "Resume and portfolio guides", status: "In draft", tone: "blue" },
+    { title: "Career planning resources", status: "To be added", tone: "gray" },
   ] as const;
   return (
     <Page
       title="Career resources"
-      subtitle="Guides and tools to help you move forward with confidence."
+      subtitle="A preview of resources planned for the applicant portal."
     >
-      <section className="featured-resource">
-        <div>
-          <Pill tone="cyan">New guide</Pill>
-          <h2>Turn your experience into a story employers remember.</h2>
-          <p>Use our simple STAR framework workbook to prepare stronger interview answers.</p>
-          <button className="primary-btn">
-            Explore the workbook <Icon name="arrow" size={17} />
-          </button>
-        </div>
-        <div className="abstract-art">
-          <i />
-          <i />
-          <span>
-            <Icon name="book" size={44} />
+      <section className="card resource-roadmap">
+        <div className="resource-roadmap-intro">
+          <span className="resource-symbol">
+            <Icon name="book" size={24} />
           </span>
+          <div>
+            <h2>More support is on the way</h2>
+            <p>We’re preparing practical materials to help with each step of your job search.</p>
+          </div>
+        </div>
+        <div className="roadmap-list">
+          {roadmap.map((item) => (
+            <div className="roadmap-item" key={item.title}>
+              <span>{item.title}</span>
+              <Pill tone={item.tone}>{item.status}</Pill>
+            </div>
+          ))}
         </div>
       </section>
-      <div className="resource-grid">
-        {resources.map(([title, desc, time, icon]) => (
-          <article className="card resource-card" key={title}>
-            <span>
-              <Icon name={icon} />
-            </span>
-            <div>
-              <h3>{title}</h3>
-              <p>{desc}</p>
-              <small>{time}</small>
-            </div>
-            <button className="icon-btn">
-              <Icon name="arrow" size={18} />
-            </button>
-          </article>
-        ))}
-      </div>
     </Page>
   );
 }
@@ -798,7 +742,6 @@ function Page({
           <h1>{title}</h1>
           <p>{subtitle}</p>
         </div>
-        <EmptyApiNote />
       </section>
       {children}
     </>
@@ -1024,27 +967,104 @@ function AuthPage({
 }
 
 function PublicJobs({ onDashboard }: { onDashboard: () => void }) {
+  const [jobs, setJobs] = useState<Job[]>([]);
+  const [jobsLoading, setJobsLoading] = useState(true);
+  const [jobsError, setJobsError] = useState("");
   const [query, setQuery] = useState("");
-  const [mode, setMode] = useState("All roles");
   const [saved, setSaved] = useState<number[]>([]);
-  const [selected, setSelected] = useState(jobs[0]);
+  const [selectedJobId, setSelectedJobId] = useState<number | null>(null);
+  const [showApplicationForm, setShowApplicationForm] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [applicationNotice, setApplicationNotice] = useState("");
+  const [submittedJobIds, setSubmittedJobIds] = useState<number[]>([]);
+  const [applicant, setApplicant] = useState({ name: "", email: "", phone: "" });
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const loadJobs = async () => {
+      try {
+        const response = await fetch(`${API_BASE_URL}/jobs`, {
+          headers: { "ngrok-skip-browser-warning": "true" },
+          signal: controller.signal,
+        });
+        if (!response.ok) throw new Error(`Could not load jobs (${response.status}).`);
+
+        const payload: unknown = await response.json();
+        if (!isJobListResponse(payload))
+          throw new Error("The jobs API returned an invalid response.");
+        setJobs(payload.items);
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        setJobsError(
+          error instanceof TypeError
+            ? "Could not connect to the jobs API. Check that it allows this site through CORS."
+            : error instanceof Error
+              ? error.message
+              : "Could not load jobs.",
+        );
+      } finally {
+        if (!controller.signal.aborted) setJobsLoading(false);
+      }
+    };
+
+    void loadJobs();
+    return () => controller.abort();
+  }, []);
+
   const filtered = useMemo(
-    () =>
-      jobs.filter(
-        (j) =>
-          (j.role + j.company + j.location).toLowerCase().includes(query.toLowerCase()) &&
-          (mode === "All roles" || j.mode === mode),
-      ),
-    [query, mode],
+    () => jobs.filter((job) => job.name.toLowerCase().includes(query.trim().toLowerCase())),
+    [jobs, query],
   );
+  const selected = filtered.find((job) => job.job_id === selectedJobId) ?? filtered[0] ?? null;
+
+  const submitApplication = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!selected) return;
+
+    setIsSubmitting(true);
+    setApplicationNotice("");
+    try {
+      const response = await fetch(`${API_BASE_URL}/applications`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "ngrok-skip-browser-warning": "true",
+        },
+        body: JSON.stringify({
+          job_id: selected.job_id,
+          manpower_request_id: selected.manpower_request_id,
+          email_from: applicant.email,
+          partner_name: applicant.name,
+          partner_mobile: applicant.phone,
+        }),
+      });
+      const payload: unknown = await response.json().catch(() => null);
+      if (!response.ok) {
+        throw new Error(getApiError(payload, `Application failed (${response.status}).`));
+      }
+      setSubmittedJobIds((ids) =>
+        ids.includes(selected.job_id) ? ids : [...ids, selected.job_id],
+      );
+      setShowApplicationForm(false);
+    } catch (error) {
+      setApplicationNotice(
+        error instanceof TypeError
+          ? "Could not connect to the application API. Check that it allows this site through CORS."
+          : error instanceof Error
+            ? error.message
+            : "Could not submit your application. Check the connection and try again.",
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   return (
     <div className="jobs-page">
       <header className="public-header">
         <Logo />
         <nav>
-          <a href="#openings">Find jobs</a>
-          <a href="#how">How it works</a>
-          <a href="#resources">Career resources</a>
+          <a href="#openings">Open roles</a>
         </nav>
         <div>
           <button className="text-login" onClick={onDashboard}>
@@ -1056,29 +1076,24 @@ function PublicJobs({ onDashboard }: { onDashboard: () => void }) {
         </div>
       </header>
       <section className="jobs-hero">
-        <p className="eyebrow">Build what comes next</p>
         <h1>
           Find work that feels
           <br />
           <em>worth showing up for.</em>
         </h1>
-        <p>
-          Explore thoughtful opportunities from teams that care about people, progress, and great
-          work.
-        </p>
+        <p>Browse current opportunities and apply for roles that fit your next step.</p>
         <div className="hero-search">
           <label>
             <Icon name="search" />
             <input
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Job title, skill, or company"
+              onChange={(event) => {
+                setQuery(event.target.value);
+                setShowApplicationForm(false);
+                setApplicationNotice("");
+              }}
+              placeholder="Search open roles"
             />
-          </label>
-          <span />
-          <label>
-            <Icon name="pin" />
-            <input placeholder="City, state, or remote" />
           </label>
           <button
             onClick={() =>
@@ -1088,145 +1103,141 @@ function PublicJobs({ onDashboard }: { onDashboard: () => void }) {
             Search jobs <Icon name="arrow" size={18} />
           </button>
         </div>
-        <div className="hero-tags">
-          <span>Popular:</span>
-          {["Product design", "Engineering", "Operations", "Marketing"].map((t) => (
-            <button key={t} onClick={() => setQuery(t)}>
-              {t}
-            </button>
-          ))}
-        </div>
       </section>
       <main className="job-main" id="openings">
         <div className="jobs-heading">
           <div>
-            <p className="eyebrow">Fresh opportunities</p>
-            <h2>Roles you might love</h2>
-            <p>{filtered.length} opportunities based on your search</p>
-          </div>
-          <div className="segmented">
-            {["All roles", "Remote", "Hybrid"].map((x) => (
-              <button className={mode === x ? "active" : ""} onClick={() => setMode(x)} key={x}>
-                {x}
-              </button>
-            ))}
+            <h2>Open roles</h2>
+            <p>{jobsLoading ? "Loading opportunities…" : `${filtered.length} roles`}</p>
           </div>
         </div>
         <div className="jobs-layout">
           <div className="job-list">
+            {jobsLoading && <div className="no-results">Loading open roles…</div>}
+            {!jobsLoading && jobsError && <div className="no-results">{jobsError}</div>}
             {filtered.map((job) => (
               <article
-                className={`job-card ${selected.id === job.id ? "selected" : ""}`}
-                onClick={() => setSelected(job)}
-                key={job.id}
+                className={`job-card ${selected?.job_id === job.job_id ? "selected" : ""}`}
+                onClick={() => {
+                  setSelectedJobId(job.job_id);
+                  setShowApplicationForm(false);
+                  setApplicationNotice("");
+                }}
+                key={job.job_id}
               >
-                <div className="company-logo job-logo" style={{ background: job.color }}>
-                  {job.initials}
+                <div className="company-logo job-logo">
+                  {job.name
+                    .trim()
+                    .split(/\s+/)
+                    .slice(0, 2)
+                    .map((word) => word[0])
+                    .join("")
+                    .toUpperCase()}
                 </div>
                 <div className="job-card-main">
                   <div>
-                    <h3>{job.role}</h3>
-                    <p>{job.company}</p>
+                    <h3>{job.name}</h3>
+                    <p>Job #{job.job_id}</p>
                   </div>
                   <button
-                    className={`save-btn ${saved.includes(job.id) ? "saved" : ""}`}
+                    className={`save-btn ${saved.includes(job.job_id) ? "saved" : ""}`}
                     onClick={(e) => {
                       e.stopPropagation();
                       setSaved((s) =>
-                        s.includes(job.id) ? s.filter((i) => i !== job.id) : [...s, job.id],
+                        s.includes(job.job_id)
+                          ? s.filter((id) => id !== job.job_id)
+                          : [...s, job.job_id],
                       );
                     }}
-                    aria-label="Save job"
+                    aria-label={`Save ${job.name}`}
                   >
                     <Icon name="bookmark" size={19} />
                   </button>
-                  <div className="job-meta">
-                    <span>
-                      <Icon name="pin" size={15} />
-                      {job.location}
-                    </span>
-                    <span>{job.mode}</span>
-                    <span>{job.type}</span>
-                  </div>
-                  <div className="job-bottom">
-                    <strong>{job.salary}</strong>
-                    <span>{job.age}</span>
-                  </div>
                 </div>
               </article>
             ))}
-            {!filtered.length && (
+            {!jobsLoading && !jobsError && !filtered.length && (
               <div className="no-results">
                 <Icon name="search" size={28} />
-                <h3>No matching roles yet</h3>
-                <p>Try a broader keyword or view all roles.</p>
-                <button
-                  onClick={() => {
-                    setQuery("");
-                    setMode("All roles");
-                  }}
-                >
-                  Clear filters
-                </button>
+                <h3>No matching roles</h3>
+                <p>Try another search.</p>
+                <button onClick={() => setQuery("")}>Clear filters</button>
               </div>
             )}
           </div>
-          <aside className="job-preview card">
-            <div className="preview-top">
-              <div className="company-logo job-logo" style={{ background: selected.color }}>
-                {selected.initials}
-              </div>
-              <button
-                className={`save-btn ${saved.includes(selected.id) ? "saved" : ""}`}
-                onClick={() =>
-                  setSaved((s) =>
-                    s.includes(selected.id)
-                      ? s.filter((i) => i !== selected.id)
-                      : [...s, selected.id],
-                  )
-                }
-              >
-                <Icon name="bookmark" />
-              </button>
-            </div>
-            <p className="eyebrow">{selected.company}</p>
-            <h2>{selected.role}</h2>
-            <div className="job-meta">
-              <span>
-                <Icon name="pin" size={15} />
-                {selected.location}
-              </span>
-              <span>{selected.mode}</span>
-            </div>
-            <button className="primary-btn full">
-              Apply for this role <Icon name="arrow" size={17} />
-            </button>
-            <hr />
-            <h3>About the role</h3>
-            <p>{selected.description}</p>
-            <h3>What you’ll bring</h3>
-            <ul>
-              <li>4+ years designing digital products</li>
-              <li>Strong systems and interaction thinking</li>
-              <li>Clear communication and collaboration</li>
-            </ul>
-            <button className="text-btn">
-              View full job description <Icon name="arrow" size={16} />
-            </button>
-          </aside>
+          {selected && (
+            <aside className="job-preview card">
+              <p className="eyebrow">Job #{selected.job_id}</p>
+              <h2>{selected.name}</h2>
+              <p>
+                {getDescriptionText(selected.description ?? null) || "No description provided."}
+              </p>
+              {applicationNotice && (
+                <p className="application-notice" role="status">
+                  {applicationNotice}
+                </p>
+              )}
+              {submittedJobIds.includes(selected.job_id) ? (
+                <p className="application-notice" role="status">
+                  Application submitted for this role.
+                </p>
+              ) : showApplicationForm ? (
+                <form className="application-form" onSubmit={submitApplication}>
+                  <label>
+                    Full name
+                    <input
+                      autoComplete="name"
+                      required
+                      value={applicant.name}
+                      onChange={(event) => setApplicant({ ...applicant, name: event.target.value })}
+                    />
+                  </label>
+                  <label>
+                    Email address
+                    <input
+                      autoComplete="email"
+                      type="email"
+                      required
+                      value={applicant.email}
+                      onChange={(event) =>
+                        setApplicant({ ...applicant, email: event.target.value })
+                      }
+                    />
+                  </label>
+                  <label>
+                    Phone number
+                    <input
+                      autoComplete="tel"
+                      type="tel"
+                      required
+                      value={applicant.phone}
+                      onChange={(event) =>
+                        setApplicant({ ...applicant, phone: event.target.value })
+                      }
+                    />
+                  </label>
+                  <button className="primary-btn full" type="submit" disabled={isSubmitting}>
+                    {isSubmitting ? "Submitting…" : "Submit application"}
+                  </button>
+                </form>
+              ) : (
+                <button
+                  className="primary-btn full"
+                  onClick={() => {
+                    setApplicationNotice("");
+                    setShowApplicationForm(true);
+                  }}
+                >
+                  Apply for this role <Icon name="arrow" size={17} />
+                </button>
+              )}
+            </aside>
+          )}
         </div>
       </main>
-      <section className="jobs-cta" id="how">
-        <p className="eyebrow">Your next move</p>
-        <h2>One profile. Better applications.</h2>
-        <p>Keep your documents, interviews, and opportunities organized in one calm place.</p>
-        <button className="light-btn" onClick={onDashboard}>
-          Create your applicant profile <Icon name="arrow" size={17} />
-        </button>
-      </section>
       <footer>
         <Logo light />
-        <span>Placeholder opportunities for API integration</span>
+        <span>Explore current opportunities</span>
         <span>© 2026 TechIgnite</span>
       </footer>
     </div>

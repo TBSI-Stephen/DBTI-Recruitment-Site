@@ -1,13 +1,36 @@
-@import url("https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&display=swap");
 @import "tailwindcss";
 
+@font-face {
+  font-family: "Garet";
+  src: url("./assets/fonts/garet/Garet-Book.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Garet";
+  src: url("./assets/fonts/garet/Garet-Heavy.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Avenir Next";
+  src: url("./assets/fonts/AvenirNext-Regular.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
 @theme {
-  --font-sans: "Garet", "Avenir Next", "Century Gothic", Arial, sans-serif;
+  --font-sans: "Garet", "Avenir Next", Arial, sans-serif;
 }
 
 @layer base {
   :root {
-    font-family: "Garet", "Avenir Next", "Century Gothic", Arial, sans-serif;
+    font-family: "Garet", "Avenir Next", Arial, sans-serif;
     color: #112b4a;
     background: #f5f8fc;
     font-synthesis: none;
@@ -37,7 +60,7 @@
   h2,
   h3,
   .logo {
-    font-family: "Barlow Condensed", sans-serif;
+    font-family: "Garet", "Avenir Next", Arial, sans-serif;
     font-weight: 700;
   }
 }
@@ -165,7 +188,7 @@
   z-index: 20;
 }
 .topbar > div:first-child {
-  font-family: "Barlow Condensed", sans-serif;
+  font-family: "Garet", "Avenir Next", Arial, sans-serif;
   font-weight: 700;
 }
 .top-actions,
@@ -339,7 +362,7 @@
   font-size: 13px;
 }
 .stat-card strong {
-  font-family: "Barlow Condensed", sans-serif;
+  font-family: "Garet", "Avenir Next", Arial, sans-serif;
   font-size: 29px;
   color: #0a315f;
 }
@@ -393,8 +416,7 @@
 }
 .applications-card,
 .upcoming-card,
-.checklist-card,
-.resource-mini {
+.checklist-card {
   padding: 22px;
 }
 .application-list {
@@ -504,7 +526,9 @@
 }
 .date-block b {
   font:
-    700 22px "Barlow Condensed",
+    700 22px "Garet",
+    "Avenir Next",
+    Arial,
     sans-serif;
 }
 .date-block.alt {
@@ -535,7 +559,9 @@
   display: grid;
   place-items: center;
   font:
-    700 16px "Barlow Condensed",
+    700 16px "Garet",
+    "Avenir Next",
+    Arial,
     sans-serif;
   background: conic-gradient(var(--cyan) 82%, #e6edf4 0);
   position: relative;
@@ -599,13 +625,6 @@
   font-weight: 700;
   color: var(--navy);
 }
-.resource-mini {
-  display: flex;
-  gap: 16px;
-  background: linear-gradient(135deg, #053475, #07629a);
-  color: #fff;
-  border: 0;
-}
 .resource-symbol {
   width: 48px;
   height: 48px;
@@ -616,23 +635,6 @@
   color: var(--navy);
   flex: 0 0 auto;
 }
-.resource-mini .eyebrow {
-  color: #7ee2fa;
-}
-.resource-mini h2 {
-  color: white;
-  font-size: 17px;
-  margin: 0;
-}
-.resource-mini p:not(.eyebrow) {
-  font-size: 11px;
-  color: #c7dced;
-  line-height: 1.5;
-}
-.resource-mini .text-btn {
-  color: white;
-  padding: 0;
-}
 .page-title {
   display: flex;
   align-items: flex-end;
@@ -641,17 +643,6 @@
 }
 .page-title h1 {
   font-size: 32px;
-}
-.api-note {
-  font-size: 10px;
-  color: #70849a;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  background: #fff;
-  border: 1px solid var(--line);
-  padding: 6px 9px;
-  border-radius: 99px;
 }
 .api-dot {
   width: 6px;
@@ -995,102 +986,43 @@
   align-items: center;
   gap: 6px;
 }
-.featured-resource {
-  background: linear-gradient(135deg, #03367a, #007aa7);
-  border-radius: 18px;
-  color: #fff;
-  padding: 35px 40px;
+.resource-roadmap {
+  max-width: 800px;
+  padding: 26px;
+}
+.resource-roadmap-intro {
   display: flex;
-  justify-content: space-between;
-  overflow: hidden;
-  margin-bottom: 20px;
-}
-.featured-resource > div:first-child {
-  max-width: 570px;
-}
-.featured-resource h2 {
-  font-size: 26px;
-  line-height: 1.25;
-  margin: 13px 0 8px;
-}
-.featured-resource p {
-  color: #d7edf5;
-  font-size: 12px;
-  line-height: 1.6;
-}
-.featured-resource .primary-btn {
-  background: white;
-  color: var(--navy);
-  border: 0;
-  box-shadow: none;
-  margin-top: 8px;
-}
-.abstract-art {
-  width: 210px;
-  position: relative;
-  display: grid;
-  place-items: center;
-}
-.abstract-art i {
-  position: absolute;
-  width: 140px;
-  height: 140px;
-  border-radius: 40% 60% 53% 47%;
-  background: #00b5e24a;
-  transform: rotate(25deg);
-}
-.abstract-art i:nth-child(2) {
-  width: 100px;
-  height: 100px;
-  background: #d4e8ff36;
-  transform: rotate(-20deg);
-}
-.abstract-art span {
-  position: relative;
-  width: 70px;
-  height: 70px;
-  display: grid;
-  place-items: center;
-  background: #fff;
-  border-radius: 20px;
-  color: var(--navy);
-  transform: rotate(-4deg);
-}
-.resource-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+  align-items: center;
   gap: 16px;
+  padding-bottom: 20px;
 }
-.resource-card {
-  padding: 20px;
-  display: flex;
-  gap: 14px;
-  align-items: flex-start;
-}
-.resource-card > span {
-  width: 42px;
-  height: 42px;
-  border-radius: 10px;
-  background: #e8f5ff;
-  color: var(--navy);
-  display: grid;
-  place-items: center;
-}
-.resource-card > div {
-  flex: 1;
-}
-.resource-card h3 {
-  font-size: 14px;
+.resource-roadmap-intro h2 {
   margin: 0;
+  color: #102f55;
+  font-size: 18px;
 }
-.resource-card p {
-  font-size: 11px;
+.resource-roadmap-intro p {
+  margin: 5px 0 0;
   color: var(--muted);
-  line-height: 1.45;
+  font-size: 12px;
+  line-height: 1.5;
 }
-.resource-card small {
-  font-size: 9px;
-  color: #7490aa;
+.roadmap-list {
+  border-top: 1px solid var(--line);
+}
+.roadmap-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+  color: #294661;
+  font-size: 13px;
+}
+.roadmap-item:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
 }
 .menu-btn,
 .mobile-close {
@@ -1362,6 +1294,8 @@
   padding: 27px;
   position: sticky;
   top: 96px;
+  max-height: calc(100vh - 120px);
+  overflow-y: auto;
 }
 .preview-top {
   display: flex;
@@ -1405,6 +1339,41 @@
 }
 .job-preview .text-btn {
   padding: 9px 0;
+}
+.application-form {
+  display: grid;
+  gap: 12px;
+  margin-top: 20px;
+}
+.application-form label {
+  display: grid;
+  gap: 6px;
+  color: #254563;
+  font-size: 11px;
+  font-weight: 700;
+}
+.application-form input {
+  min-width: 0;
+  height: 42px;
+  padding: 0 11px;
+  border: 1px solid #cad7e4;
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 12px;
+}
+.application-form input:focus {
+  outline: 0;
+  border-color: var(--cyan);
+  box-shadow: 0 0 0 3px #00b5e219;
+}
+.application-notice {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #eef7ff;
+  color: #254563;
+  font-size: 12px;
+  line-height: 1.5;
 }
 .no-results {
   padding: 50px;
@@ -1882,7 +1851,8 @@
     grid-template-columns: 1fr;
   }
   .job-preview {
-    display: none;
+    position: static;
+    max-height: none;
   }
   .public-header nav {
     display: none;
@@ -2001,8 +1971,7 @@
   }
   .applications-card,
   .upcoming-card,
-  .checklist-card,
-  .resource-mini {
+  .checklist-card {
     padding: 18px;
   }
   .application-row .pill {
@@ -2011,9 +1980,6 @@
   .page-title {
     align-items: flex-start;
     gap: 15px;
-  }
-  .api-note {
-    display: none;
   }
   .application-detail {
     padding: 17px;
@@ -2044,15 +2010,6 @@
   }
   .form-grid label.full {
     grid-column: auto;
-  }
-  .featured-resource {
-    padding: 28px;
-  }
-  .abstract-art {
-    display: none;
-  }
-  .resource-grid {
-    grid-template-columns: 1fr;
   }
   .public-header {
     height: 68px;
@@ -2090,9 +2047,6 @@
   .hero-search button {
     width: 100%;
     justify-content: center;
-  }
-  .hero-tags {
-    flex-wrap: wrap;
   }
   .job-main {
     padding: 50px 15px;
@@ -2140,9 +2094,6 @@
   }
   .document-row .pill {
     display: none;
-  }
-  .featured-resource h2 {
-    font-size: 22px;
   }
   .jobs-hero h1 {
     font-size: 38px;
