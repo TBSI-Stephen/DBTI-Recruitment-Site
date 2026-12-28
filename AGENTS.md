@@ -1,13 +1,10 @@
-# figma-make-app
+# DBTI Recruitment Site
 
-React + Vite + Tailwind CSS project running inside Figma Make.
+React, Vite, and Tailwind CSS applicant portal.
 
 ## Development Server
 
-A Vite development server is **already running** on `$PORT` (default 8443). You don't need to start it manually.
-
-- Preview URL: The user can access the running app through the preview panel
-- Hot reload: Changes to source files are reflected immediately
+Run `npm ci` to install dependencies and `npm run dev` to start Vite. The development server uses `PORT` when set and defaults to 8443. If the server is already running, use the existing instance. Vite reloads the app as source files change.
 
 ## Project Structure
 
@@ -18,7 +15,7 @@ This is the canonical project structure. Start with task-relevant files below. O
 - `src/index.css` - Global CSS entrypoint and Tailwind CSS v4 import
 - `index.html` - Vite HTML shell containing the `#root` element and loading `src/main.tsx`
 - `package.json` - Project dependencies and the Vite build, development, preview, and formatting scripts
-- `vite.config.ts` - Vite configuration with React, Tailwind CSS v4, and Figma Make plugins plus the `@` alias for `src`
+- `vite.config.ts` - Vite configuration with React and Tailwind CSS v4 plugins plus the `@` alias for `src`
 - `.mise.toml` - Toolchain versions for Node.js and pnpm
 
 ## Dependencies
