@@ -352,7 +352,6 @@ header .wrap {
 }
 .count,
 .tag,
-.avatar,
 .tile,
 .external {
   display: inline-grid;
@@ -618,14 +617,6 @@ p[role="status"] {
 .workspace main {
   margin-left: var(--side);
 }
-.workspace header {
-  padding: 16px 5.5%;
-}
-.avatar {
-  border-radius: 50%;
-  width: 38px;
-  height: 38px;
-}
 aside .logo {
   margin: 0 14px 40px;
 }
@@ -749,27 +740,73 @@ aside nav .selected {
 .timeline .now {
   color: var(--ink);
 }
-.timeline .done span {
-  background: #e2faf4;
-  color: #08785e;
-  border: 0;
+/* Match the public stage labels returned by the recruitment API. */
+[data-stage] {
+  --stage: #1557ad;
+  --tint: #e6f2ff;
 }
-.timeline .now span,
+[data-stage*="screening" i],
+[data-stage*="review" i] {
+  --stage: #805000;
+  --tint: #fff2ce;
+}
+[data-stage*="Interview"] {
+  --stage: #6932ad;
+  --tint: #f1e9ff;
+}
+[data-stage^="Technical"],
+[data-stage^="Second"] {
+  --stage: #963576;
+  --tint: #fce8f6;
+}
+[data-stage^="Assessment"],
+[data-stage$="exam"] {
+  --stage: #006b74;
+  --tint: #daf6f7;
+}
+[data-stage="Background check"],
+[data-stage="Initial Qualification"] {
+  --stage: #a13e0c;
+  --tint: #ffecdd;
+}
+[data-stage*="Offer" i],
+[data-stage^="Contract"] {
+  --stage: #126538;
+  --tint: #def8e8;
+}
+[data-stage="DVIBE"],
+[data-stage="Contract Signed"] {
+  --stage: #3846ad;
+  --tint: #e9edff;
+}
+[data-stage="Closed"],
+[data-stage^="Position changed"] {
+  --stage: #49566c;
+  --tint: #edf1f6;
+}
+[data-stage="Not Proceeding" i],
+[data-stage="Not selected"] {
+  --stage: #b52620;
+  --tint: #ffefef;
+}
+.tag[data-stage],
+.timeline :is(.done, .now, .failed) span,
 .timeline b {
-  background: #e6f3ff;
-  color: #0057c9;
-  border-color: #1378ff;
+  color: var(--stage);
+  background: var(--tint);
+  border-color: transparent;
 }
+.update strong,
 .timeline .failed {
-  color: #b52620;
+  color: var(--stage);
 }
-.timeline .failed span {
-  background: #ffefef;
-  color: #bf231b;
-  font-size: 22px;
-  line-height: 1;
-  border-color: #fbb9b9;
+.timeline .now span {
+  border-color: var(--stage);
 }
+.timeline b {
+  white-space: nowrap;
+}
+
 @media (max-width: 1100px) {
   .dashgrid {
     grid-template-columns: 1fr;
@@ -781,6 +818,10 @@ aside nav .selected {
 @media (max-width: 900px) {
   .mobile {
     display: block;
+  }
+  .workspace main > .mobile {
+    margin: 12px 0 0 4%;
+    padding: 12px;
   }
   .workspace aside {
     display: none;
@@ -930,11 +971,132 @@ aside nav .selected {
     top: 26px;
   }
 }
-.timeline .reached {
-  color: var(--ink);
+.refreshIcon {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  color: var(--blue);
+  border-radius: 50%;
 }
-.timeline .reached span {
-  background: #eff4fa;
-  color: #526987;
-  font-size: 11px;
+.refreshIcon:hover {
+  background: #e8f2ff;
+}
+.compact > .card + .card {
+  margin-top: 22px;
+}
+.applicationDetails > section {
+  margin-top: 24px;
+  padding-top: 22px;
+  border-top: 1px solid var(--border);
+}
+.applicationDetails h3 {
+  font-size: 17px;
+}
+.submission {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 20px;
+  margin-top: 16px;
+}
+.submission dt {
+  font-size: 13px;
+  color: var(--muted);
+}
+.submission dd {
+  font-weight: 600;
+}
+.openingGrid {
+  display: grid;
+  gap: 22px;
+  align-items: start;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+}
+.openingGrid .hint {
+  margin-top: 0;
+}
+.openingGrid .formCard {
+  padding: 26px;
+}
+.openingGrid .fields {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 205px), 1fr));
+}
+.openingGrid .prose {
+  position: sticky;
+  top: 22px;
+  max-height: calc(100dvh - 44px);
+  overflow: auto;
+}
+#application {
+  scroll-margin-top: 22px;
+}
+@media (max-width: 760px) {
+  .openingGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .openingGrid .prose {
+    top: 6px;
+    z-index: 1;
+    background: white;
+    max-height: 28dvh;
+    padding: 12px 18px;
+    box-shadow: 0 4px 12px #071d4910;
+  }
+  .openingGrid .prose h2 {
+    font-size: 18px;
+  }
+  .openingGrid .prose p {
+    margin-block: 5px;
+    font-size: 14px;
+  }
+  #application,
+  #application :is(input, select, textarea, button) {
+    scroll-margin-top: calc(28dvh + 16px);
+  }
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes refreshSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  main > .wrap,
+  main > .banner,
+  .authForm,
+  .public .expanded,
+  aside.show,
+  details[open] > :not(summary) {
+    animation: appear 220ms ease-out;
+  }
+  aside summary svg:last-child {
+    transition: transform 200ms ease;
+  }
+  .refreshIcon[aria-busy="true"] svg {
+    animation: refreshSpin 850ms linear infinite;
+  }
+  @supports selector(details::details-content) {
+    details {
+      interpolate-size: allow-keywords;
+    }
+    details::details-content {
+      overflow: clip;
+      block-size: 0;
+      transition:
+        block-size 220ms ease,
+        content-visibility 220ms allow-discrete;
+    }
+    details[open]::details-content {
+      block-size: auto;
+    }
+  }
 }

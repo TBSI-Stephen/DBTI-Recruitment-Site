@@ -11,10 +11,27 @@ export type Application = {
   job: string;
   request: number;
   submitted: string;
+  submitted_at?: string;
+  original?: boolean;
+  submission?: {
+    job: string;
+    job_description: string;
+    name: string;
+    mobile: string;
+    email: string;
+    street: string;
+    online_profile: string | null;
+    gender: string | null;
+    availability: string;
+    salary_expected: number | null;
+    cover_letter?: string;
+    future_consent: boolean;
+  };
+  position_changes?: { previous: string; new: string; date: string; at?: string }[];
   stage: string;
   closed: boolean;
   failed: boolean;
-  steps: { name: string; date: string | null; current: boolean; failed?: boolean }[];
+  steps: { name: string; date: string | null; at?: string; current: boolean; failed?: boolean }[];
 };
 export type Profile = {
   csrf: string;
@@ -28,8 +45,19 @@ export type Profile = {
   salary_expected: number | "";
   dvibe: boolean;
   applications: Application[];
-  documents: { id: number; name: string; application: number; resume: boolean }[];
+  documents: { id: number; name: string; application: number; group?: number; resume: boolean }[];
 };
+
+export function groupDocuments(documents: Profile["documents"]) {
+  const groups = new Map<number, Profile["documents"]>();
+  for (const doc of documents) {
+    const key = doc.group ?? doc.id;
+    const group = groups.get(key);
+    if (group) group.push(doc);
+    else groups.set(key, [doc]);
+  }
+  return Array.from(groups.values());
+}
 
 async function request<T>(url: string, body?: FormData): Promise<T> {
   const response = await fetch(url, {

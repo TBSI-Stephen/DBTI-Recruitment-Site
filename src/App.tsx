@@ -15,7 +15,6 @@ function Public({ children, me }: { children: ReactNode; me: Profile | null }) {
           <Logo />
           <nav className={menu ? "expanded" : ""}>
             <Link to="/">Careers</Link>
-            <Link to="/jobs">Explore jobs</Link>
             <Link to="/resources">Resources</Link>
           </nav>
           <div className="actions">
@@ -47,7 +46,6 @@ function Public({ children, me }: { children: ReactNode; me: Profile | null }) {
         <div className="wrap line">
           <Logo />
           <small>© {new Date().getFullYear()} TechIgnite Business Solutions Inc.</small>
-          <Link to="/jobs">Explore jobs →</Link>
         </div>
       </footer>
     </>
@@ -86,7 +84,12 @@ export default function App() {
     window.addEventListener("popstate", update);
     return () => window.removeEventListener("popstate", update);
   }, []);
-  const path = current();
+  useEffect(() => {
+    if (location.hash === "#openings") document.getElementById("openings")?.scrollIntoView();
+  }, [route]);
+  const routePath = current();
+  const path = ["/", "/jobs"].includes(routePath) ? (me ? "/jobs" : "/") : routePath;
+  const listPath = me ? "/jobs" : "/#openings";
   const match = path.match(/^\/jobs\/(\d+)(\/apply)?$/);
   const job = jobs?.find((j) => j.job_id === Number(match?.[1]));
   const account = ["/login", "/signup", "/forgot-password"].includes(path);
@@ -94,21 +97,20 @@ export default function App() {
   if (account && (path === "/forgot-password" || !me))
     return <Auth key={route} path={path} refresh={refresh} />;
   if (path === "/" || path === "/jobs")
-    content = <Careers home={path === "/"} feed={{ me: me || null, jobs, error, retry }} />;
-  else if (me === undefined) content = <p className="wrap compact">Loading your workspace…</p>;
+    content = <Careers feed={{ me: me || null, jobs, error, retry }} />;
+  else if (me === undefined) content = <p className="wrap compact">Loading your account…</p>;
   else if (match)
     content = job ? (
-      <Opening job={job} apply={!!match[2]} me={me} refresh={refresh} />
+      <Opening job={job} me={me} refresh={refresh} />
     ) : (
       <div className="wrap compact">
         {error || (!jobs ? "Loading…" : "This opening is no longer available.")}{" "}
-        <Link className="link" to="/jobs">
+        <Link className="link" to={listPath}>
           See jobs
         </Link>
       </div>
     );
   else if (path === "/application-success") {
-    const id = new URLSearchParams(location.search).get("id");
     content = (
       <section className="wrap compact success">
         <span className="tile">
@@ -116,7 +118,6 @@ export default function App() {
         </span>
         <h1>Application submitted</h1>
         <p>
-          {id && /^\d+$/.test(id) && "Reference #" + id + ". "}
           {me
             ? "View your timeline to follow the hiring process."
             : "Create an account using the same verified email to see your application history."}
@@ -124,14 +125,16 @@ export default function App() {
         <Link className="btn" to={me ? "/applications" : "/signup"}>
           {me ? "View applications" : "Create an account"} <Icon name="arrow" />
         </Link>
-        <Link className="link" to="/jobs">
-          Explore more jobs
+        <Link className="link" to={listPath}>
+          Open positions
         </Link>
       </section>
     );
   } else if (path === "/resources" && !me) content = <Preview path={path} />;
   else if (me)
-    content = <Dashboard path={account ? "/dashboard" : path} me={me} refresh={refresh} />;
+    content = (
+      <Dashboard path={account ? "/dashboard" : path} me={me} jobs={jobs} refresh={refresh} />
+    );
   else return <Auth key={route} path="/login" refresh={refresh} />;
   const body = (
     <>
@@ -143,8 +146,8 @@ export default function App() {
       {content}
     </>
   );
-  return me && path !== "/" ? (
-    <Workspace key={route} path={path} me={me} refresh={refresh}>
+  return me ? (
+    <Workspace key={route} path={path} me={me}>
       {body}
     </Workspace>
   ) : (

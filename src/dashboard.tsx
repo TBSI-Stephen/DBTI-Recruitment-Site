@@ -1,7 +1,20 @@
 import { useState, type ReactNode } from "react";
 import { Icon, type IconName } from "./icons";
-import { post, type Profile, type Application } from "./api";
-import { date, go, Link, Logo, Submit, ContactFields, formData, useAction } from "./ui";
+import { groupDocuments, post, type Profile, type Job, type Application } from "./api";
+import { JobDescription } from "./jobs";
+import {
+  RetentionNotice,
+  date,
+  go,
+  Link,
+  Logo,
+  Submit,
+  ContactFields,
+  formData,
+  useAction,
+} from "./ui";
+
+const overviewLimit = 5;
 
 const menus: [IconName, string, string, [string, string][]?][] = [
   ["home", "Overview", "/dashboard"],
@@ -10,7 +23,7 @@ const menus: [IconName, string, string, [string, string][]?][] = [
     "Jobs",
     "/jobs",
     [
-      ["Explore jobs", "/jobs"],
+      ["Job list", "/jobs"],
       ["My applications", "/applications"],
     ],
   ],
@@ -53,12 +66,10 @@ export function Workspace({
   path,
   me,
   children,
-  refresh,
 }: {
   path: string;
   me: Profile;
   children: ReactNode;
-  refresh: () => Promise<void>;
 }) {
   const [mobile, setMobile] = useState(false);
   const action = useAction();
@@ -85,7 +96,7 @@ export function Workspace({
                 key={url}
                 open={
                   subs.some(([, link]) => active(link)) ||
-                  (path === "/dashboard" && url === "/jobs")
+                  (url === "/jobs" && path === "/dashboard")
                 }
               >
                 <summary>
@@ -118,91 +129,247 @@ export function Workspace({
         </button>
       </aside>
       <main>
-        <header>
-          <button className="mobile" aria-label="Menu" onClick={() => setMobile(true)}>
-            <Icon name="menu" />
-          </button>
-          <Link to="/dashboard" className="muted">
-            My workspace
-          </Link>
-          <button
-            className="link ml-auto"
-            disabled={action.busy}
-            onClick={() => action.run(refresh)}
-          >
-            Refresh
-          </button>
-          <Link to="/settings" className="avatar">
-            {me.name[0]?.toUpperCase()}
-          </Link>
-        </header>
+        <button className="mobile" aria-label="Menu" onClick={() => setMobile(true)}>
+          <Icon name="menu" />
+        </button>
         {action.alert}
         {children}
       </main>
     </div>
   );
 }
-function Timeline({ a }: { a: Application }) {
-  return (
-    <ol className="timeline">
-      <li className="done">
-        <span>
-          <Icon name="check" size={15} />
-        </span>
-        <div>
-          Application submitted<small>{date(a.submitted)}</small>
-        </div>
-      </li>
-      {a.steps.map((s, i) => (
-        <li
-          key={i}
-          className={
-            s.failed
-              ? "failed"
-              : s.current
-                ? "now"
-                : a.steps[i + 1]?.failed
-                  ? "reached"
-                  : s.date
-                    ? "done"
-                    : ""
-          }
-          aria-current={s.current ? "step" : undefined}
-        >
-          <span>
-            {s.failed ? (
-              "×"
-            ) : s.current || a.steps[i + 1]?.failed ? (
-              "●"
-            ) : s.date ? (
-              <Icon name="check" size={15} />
-            ) : null}
-          </span>
-          <div>
-            {s.name} {s.current && <b>Current</b>}
-            {s.date && <small>{date(s.date)}</small>}
-          </div>
-        </li>
-      ))}
-    </ol>
+function positionChanges(a: Application) {
+  return (a.position_changes ?? []).map((change) => ({
+    name: `Position changed from ${change.previous} to ${change.new}`,
+    date: change.date,
+    at: change.at,
+  }));
+}
+
+function applicationEvents(a: Application) {
+  const events = [
+    ...a.steps.filter((s) => s.date || s.failed).reverse(),
+    ...positionChanges(a).reverse(),
+    { name: "Application submitted", date: a.submitted, at: a.submitted_at },
+  ];
+  return events.map(({ name, date, at }) => ({
+    name,
+    date,
+    job: a.job,
+    sortKey: at || date || "",
+  }));
+}
+
+function updateTitle(name: string) {
+  if (/^not (selected|proceeding)$/i.test(name)) return "Application not proceeding";
+  if (name === "Closed") return "Application closed";
+  if (name === "Submitted" || name === "Application submitted") return "Application submitted";
+  if (name.startsWith("Position changed from ")) return name;
+  if (name === "Job Offer") return "Application moved to the job offer stage";
+  return `Application moved to ${name}`;
+}
+
+function lastUpdated(a: Application) {
+  return applicationEvents(a).reduce(
+    (latest, event) => (event.date && event.date > latest ? event.date : latest),
+    a.submitted,
   );
 }
-function Applications({ apps, overview = false }: { apps: Application[]; overview?: boolean }) {
+
+const decisionMessage =
+  "Thank you for taking the time to apply. We won’t be moving forward with your application for this role. We hope you’ll consider future openings.";
+
+function Refresh({ refresh, label }: { refresh: () => Promise<void>; label: string }) {
+  const action = useAction();
+  return (
+    <button
+      type="button"
+      className="refreshIcon"
+      title={label}
+      aria-label={label}
+      aria-busy={action.busy}
+      disabled={action.busy}
+      onClick={() => action.run(refresh)}
+    >
+      <Icon name="refresh" size={17} />
+    </button>
+  );
+}
+
+function DetailGroup({ title, fields }: { title: string; fields: [string, string | null][] }) {
+  return (
+    <section>
+      <h3>{title}</h3>
+      <dl className="submission">
+        {fields.map(([label, value]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>{value || "—"}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}
+
+function Submission({ a, me, jobs }: { a: Application; me: Profile; jobs?: Job[] }) {
+  // Fall back as a whole so a blank on an application stays blank after profile edits.
+  const info = a.submission ?? me;
+  const opening = jobs?.find((j) => j.manpower_request_id === a.request);
+  const role = a.submission?.job || opening?.name;
+  const resumes = me.documents.filter((d) => d.application === a.id && d.resume);
+  const salary =
+    typeof info.salary_expected === "number"
+      ? info.salary_expected.toLocaleString("en-PH", { style: "currency", currency: "PHP" })
+      : "";
+  return (
+    <>
+      <JobDescription
+        html={a.submission?.job_description ?? opening?.description}
+        role={role !== a.job ? role : undefined}
+      />
+      <section className="card applicationDetails">
+        <div className="line">
+          <h2>Application details</h2>
+          <span className="tag">
+            {!a.submission ? "Current profile" : a.original ? "As submitted" : "On file"}
+          </span>
+        </div>
+        <DetailGroup
+          title="Personal information"
+          fields={[
+            ["Full name", info.name],
+            ["Mobile number", info.mobile],
+            ["Email address", info.email],
+            ["Residential address", info.street],
+            ["Online profile (optional)", info.online_profile],
+            [
+              "Gender (optional)",
+              info.gender === "male" ? "Male" : info.gender === "female" ? "Female" : "",
+            ],
+          ]}
+        />
+        <DetailGroup
+          title="Employment preferences"
+          fields={[
+            ["Available start date", info.availability && date(info.availability)],
+            ["Expected salary (₱)", salary],
+          ]}
+        />
+        <section>
+          <h3>Supporting documents</h3>
+          <dl className="submission">
+            <div>
+              <dt>Saved résumé</dt>
+              <dd>
+                {resumes.length
+                  ? resumes.map((d) => (
+                      <a key={d.id} className="link" href={"/candidate-api/documents/" + d.id}>
+                        <Icon name="file" />
+                        {d.name}
+                      </a>
+                    ))
+                  : "—"}
+              </dd>
+            </div>
+          </dl>
+        </section>
+        <section>
+          <h3>Cover letter</h3>
+          <p className="whitespace-pre-wrap">
+            {a.submission?.cover_letter?.trim()
+              ? a.submission.cover_letter
+              : a.original
+                ? "No cover letter submitted."
+                : "Cover letter unavailable."}
+          </p>
+        </section>
+      </section>
+    </>
+  );
+}
+
+function Timeline({ a }: { a: Application }) {
+  const decision = a.steps.find((s) => s.failed);
+  const stages = [
+    { name: "Application submitted", date: a.submitted, current: false },
+    ...a.steps.filter((s) => !s.failed),
+  ];
+  return (
+    <>
+      {!!a.position_changes?.length && (
+        <section>
+          <h4>Position history</h4>
+          {positionChanges(a).map((change, i) => (
+            <p key={i}>
+              {change.name}
+              <small>{date(change.date)}</small>
+            </p>
+          ))}
+          <h4>Recruitment stages</h4>
+        </section>
+      )}
+      <ol className="timeline">
+        {stages.map((s, i) => {
+          const failed = a.failed && i === stages.length - 1;
+          return (
+            <li
+              key={i}
+              className={failed ? "failed" : s.current ? "now" : s.date ? "done" : ""}
+              data-stage={failed ? "Not Proceeding" : s.name}
+              aria-current={s.current ? "step" : undefined}
+            >
+              <span>
+                {failed ? (
+                  <Icon name="close" size={16} />
+                ) : s.current ? (
+                  "●"
+                ) : s.date ? (
+                  <Icon name="check" size={15} />
+                ) : null}
+              </span>
+              <div>
+                {s.name} {failed ? <b>Not Proceeding</b> : s.current && <b>Current</b>}
+                {s.date && <small>{date(s.date)}</small>}
+                {failed && decision?.date && decision.date !== s.date && (
+                  <small>Decision on {date(decision.date)}</small>
+                )}
+                {failed && <p>{decisionMessage}</p>}
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+    </>
+  );
+}
+function Applications({
+  apps,
+  overview = false,
+  refresh,
+}: {
+  apps: Application[];
+  overview?: boolean;
+  refresh: () => Promise<void>;
+}) {
   return (
     <section className="card">
-      {overview && (
-        <div className="line">
-          <h3>My applications</h3>
-          <Link className="link" to="/applications">
-            View all →
-          </Link>
+      <div className="line">
+        {overview ? <h3>My applications</h3> : <h1>My applications</h1>}
+        <div className="actions">
+          {overview && (
+            <Link className="link" to="/applications">
+              View all →
+            </Link>
+          )}
+          <Refresh refresh={refresh} label="Refresh applications" />
         </div>
-      )}
+      </div>
       {!apps.length && (
         <>
           <p>You haven’t applied for a role yet.</p>
           <Link className="link" to="/jobs">
-            Explore jobs →
+            Job list →
           </Link>
         </>
       )}
@@ -211,12 +378,11 @@ function Applications({ apps, overview = false }: { apps: Application[]; overvie
           <div>
             <strong>{a.job}</strong>
             <small>
-              Applied {date(a.submitted)} · #{a.id}
+              Applied {date(a.submitted)} · Last updated {date(lastUpdated(a))}
             </small>
           </div>
-          <span className={a.failed ? "tag red" : "tag"}>
-            {a.failed ? "× " : ""}
-            {a.stage}
+          <span className="tag" data-stage={a.failed ? "Not Proceeding" : a.stage}>
+            {a.failed ? "Not Proceeding" : a.stage}
           </span>
           <Icon name="chevron" size={16} />
         </Link>
@@ -225,27 +391,25 @@ function Applications({ apps, overview = false }: { apps: Application[]; overvie
   );
 }
 export function Dashboard({
+  jobs,
   path,
   me,
   refresh,
 }: {
+  jobs?: Job[];
   path: string;
   me: Profile;
   refresh: () => Promise<void>;
 }) {
   const action = useAction();
   const [notice, setNotice] = useState("");
-  const apps = me.applications;
+  const apps = [...me.applications].sort((a, b) => Number(a.failed) - Number(b.failed));
   const active = apps.filter((a) => !a.closed);
   const current = apps.find((a) => path === "/applications/" + a.id);
-  const updates = apps
-    .flatMap((a) =>
-      [{ name: "Application submitted", date: a.submitted }, ...a.steps]
-        .filter((s) => s.date)
-        .map((s) => ({ job: a.job, name: s.name, date: s.date! })),
-    )
-    .sort((a, b) => b.date.localeCompare(a.date))
-    .slice(0, 4);
+  const updates = me.applications
+    .flatMap(applicationEvents)
+    .sort((a, b) => b.sortKey.localeCompare(a.sortKey))
+    .slice(0, overviewLimit);
   function save(path: string, data: FormData, text: string) {
     setNotice("");
     action.run(async () => {
@@ -267,7 +431,7 @@ export function Dashboard({
               : "Ready to find your next role?"}
           </p>
           <Link className="btn white" to="/jobs">
-            Explore jobs <Icon name="arrow" />
+            Job list <Icon name="arrow" />
           </Link>
         </div>
         {!me.mobile && (
@@ -279,15 +443,19 @@ export function Dashboard({
           </div>
         )}
         <div className="dashgrid">
-          <Applications apps={apps.slice(0, 4)} overview />
+          <Applications apps={apps.slice(0, overviewLimit)} overview refresh={refresh} />
           <section className="card">
-            <h3>Recent updates</h3>
+            <div className="line">
+              <h3>Recent updates</h3>
+              <Refresh refresh={refresh} label="Refresh recent updates" />
+            </div>
             {!updates.length && <p>Activity appears here when you apply.</p>}
             {updates.map((s, i) => (
               <div className="update" key={i}>
-                <strong>{s.name}</strong>
+                <strong data-stage={s.name}>{updateTitle(s.name)}</strong>
                 <small>
-                  {s.job} · {date(s.date)}
+                  {s.job}
+                  {s.date && " · " + date(s.date)}
                 </small>
               </div>
             ))}
@@ -298,8 +466,7 @@ export function Dashboard({
   if (path === "/applications")
     return (
       <div className="wrap compact">
-        <h1>My applications</h1>
-        <Applications apps={apps} />
+        <Applications apps={apps} refresh={refresh} />
       </div>
     );
   if (current)
@@ -311,11 +478,16 @@ export function Dashboard({
         <h1>{current.job}</h1>
         <div className="card">
           <div className="line">
-            <h3>Application #{current.id}</h3>
-            <span className={current.failed ? "tag red" : "tag"}>{current.stage}</span>
+            <h3>Application timeline</h3>
+            {!current.failed && (
+              <span className="tag" data-stage={current.stage}>
+                {current.stage}
+              </span>
+            )}
           </div>
           <Timeline a={current} />
         </div>
+        <Submission a={current} me={me} jobs={jobs} />
       </div>
     );
   return (
@@ -338,42 +510,25 @@ export function Dashboard({
         <>
           <h1>My documents</h1>
           <div className="card">
-            <h3>Files shared with recruitment</h3>
-            {me.documents.map((d) => (
-              <a className="record" key={d.id} href={"/candidate-api/documents/" + d.id}>
-                <Icon name="file" />
-                {d.name}
-                <small>#{d.application} ↓</small>
-              </a>
-            ))}
-            {active.length ? (
-              <form
-                className="mt-6"
-                key={me.documents.length}
-                onSubmit={(e) => {
-                  const data = formData(e);
-                  save("documents/" + data.get("application"), data, "Document uploaded.");
-                }}
-              >
-                <label>
-                  Application
-                  <select name="application">
-                    {active.map((a) => (
-                      <option key={a.id} value={a.id}>
-                        {a.job} #{a.id}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  Supporting document · PDF up to 5 MB
-                  <input type="file" name="document" required accept=".pdf,application/pdf" />
-                </label>
-                <Submit busy={action.busy}>Upload document</Submit>
-              </form>
-            ) : (
-              <p>Supporting files can be added to active applications.</p>
-            )}
+            <h3>Résumés uploaded</h3>
+            {!me.documents.length && <p>You haven’t uploaded any documents yet.</p>}
+            {groupDocuments(me.documents).map((group) => {
+              const file = group[0];
+              const roles = new Set(
+                group.map((d) => apps.find((a) => a.id === d.application)?.job).filter(Boolean),
+              );
+              return (
+                <a className="record" key={file.id} href={"/candidate-api/documents/" + file.id}>
+                  <Icon name="file" />
+                  <div>
+                    <strong>{file.name}</strong>
+                    <small>{Array.from(roles).join(" · ")}</small>
+                  </div>
+                  {group.length > 1 && <small>{group.length} copies</small>}
+                  <span aria-hidden="true">↓</span>
+                </a>
+              );
+            })}
           </div>
         </>
       ) : path === "/settings" ? (
@@ -382,6 +537,7 @@ export function Dashboard({
           <div className="card">
             <h3>{me.name}</h3>
             <p>{me.email} · Verified</p>
+            <RetentionNotice />
             <Link className="link" to="/forgot-password">
               Reset password →
             </Link>

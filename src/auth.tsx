@@ -51,7 +51,7 @@ export function Auth({ path, refresh }: { path: string; refresh: () => Promise<v
           >
             {signup && (
               <label>
-                Full name
+                Full name (First name, Last name)
                 <input required name="name" maxLength={100} autoComplete="name" />
               </label>
             )}
@@ -98,7 +98,7 @@ export function Auth({ path, refresh }: { path: string; refresh: () => Promise<v
               {login ? "Create an account" : "Sign in"}
             </Link>
           </p>
-          <Link className="muted" to={suffix ? dest : "/jobs"}>
+          <Link className="muted" to={suffix ? dest : "/#openings"}>
             ← Continue as a guest
           </Link>
         </div>

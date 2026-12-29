@@ -74,6 +74,14 @@ export function Submit({ busy, children }: { busy: boolean; children: ReactNode 
     </button>
   );
 }
+export function RetentionNotice() {
+  return (
+    <p>
+      After 30 days without an active application, your portal profile and access to past
+      applications are deleted. Recruitment keeps its application records and uploaded files.
+    </p>
+  );
+}
 export function Notice() {
   return (
     <details className="privacy">
@@ -83,6 +91,7 @@ export function Notice() {
         and provide access to your application history. Only choose future opportunities if you want
         recruiters to consider your profile for other roles.
       </p>
+      <RetentionNotice />
     </details>
   );
 }
@@ -143,7 +152,7 @@ export function ContactFields({
     <>
       <div className="fields">
         <label>
-          Full name
+          Full name (First Name, Last Name)
           <input name="name" autoComplete="name" required defaultValue={me?.name} maxLength={100} />
         </label>
         <label>
@@ -189,7 +198,7 @@ export function ContactFields({
             type="url"
             name="online_profile"
             placeholder="https://"
-            pattern="https?://.+"
+            pattern="^(https?:\/\/)?(www\.)?([a-zA-Z0-9-]+\.)+[a-zA-Z]{2,}(\/[^\s]*)?$"
             maxLength={200}
             defaultValue={me?.online_profile}
           />

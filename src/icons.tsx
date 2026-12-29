@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 export type IconName =
+  | "refresh"
   | "home"
   | "briefcase"
   | "calendar"
@@ -21,6 +22,7 @@ export type IconName =
   | "logout";
 
 const paths: Record<IconName, ReactNode> = {
+  refresh: <path d="M20 4v6h-6M4 20v-6h6M20 10a8.3 8.3 0 0 0-15-3M4 14a8.3 8.3 0 0 0 15 3" />,
   home: (
     <>
       <path d="m3 10 9-7 9 7" />
